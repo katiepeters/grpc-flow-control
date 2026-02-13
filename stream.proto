@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package test;
+
+option go_package = "grpc-flow-test/proto";
+
+service StreamTest {
+  // Client streams data to server
+  rpc Upload(stream UploadRequest) returns (UploadResponse);
+}
+
+message UploadRequest {
+  bytes data = 1;
+}
+
+message UploadResponse {
+  int64 bytes_received = 1;
+}

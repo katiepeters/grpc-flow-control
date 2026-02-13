@@ -1,0 +1,20 @@
+# Binaries
+server
+client
+
+# Test logs
+test*.log
+
+# Go build artifacts
+*.test
+*.out
+*.prof
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+.DS_Store
