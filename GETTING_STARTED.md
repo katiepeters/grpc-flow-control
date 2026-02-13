@@ -2,21 +2,19 @@
 
 ## Quick Start
 
-The project is already built and ready to run. Here are three ways to test:
-
 ### Option 1: Quick Test (Recommended for first run)
 
-Test with 100MB of data to see the difference quickly:
+Test with 100MB of data to compare quickly:
 
 ```bash
-# Test the problem (unbounded buffer)
+# Test with dynamic Bandwidth Delay Product (BDP)
 ./quick-test.sh unbounded
 
-# Test the solution (static windows)
+# Test with static windows
 ./quick-test.sh static
 ```
 
-Watch for the heap memory in the logs - with unbounded it will grow much larger than the bytes received.
+Watch for the heap memory in the logs.
 
 ### Option 2: Full Test Suite
 
@@ -30,7 +28,7 @@ This will show a side-by-side comparison with summary stats.
 
 ### Option 3: Manual Testing
 
-**Terminal 1 - Start server with BDP (problem):**
+**Terminal 1 - Start server with BDP:**
 ```bash
 ./server -delay=20 -log-interval=500
 ```
@@ -40,7 +38,7 @@ This will show a side-by-side comparison with summary stats.
 ./client -total-mb=100 -chunk-size=65536
 ```
 
-**Terminal 1 - Restart with static windows (solution):**
+**Terminal 1 - Restart with static windows:**
 ```bash
 ./server -delay=20 -static-window=true -window-size=65536 -log-interval=500
 ```
@@ -52,12 +50,12 @@ This will show a side-by-side comparison with summary stats.
 
 ## What to Look For
 
-### Problem Indicators (BDP Enabled)
+### Problem Indicators
 - Heap memory grows much larger than bytes received
 - Typical pattern: 100MB received → 500MB-1GB heap
 - Memory multiplier: 5-10x or more
 
-### Solution Indicators (Static Windows)
+### Solution Indicators
 - Heap memory stays close to bytes received
 - Typical pattern: 100MB received → 10-30MB heap
 - Memory multiplier: ~1-2x (normal buffering)
@@ -85,7 +83,7 @@ This will show a side-by-side comparison with summary stats.
 
 ## Example Scenarios
 
-### Extreme Buffering Test
+### Extreme Buffering Test (BDP)
 ```bash
 # Terminal 1: Very slow server (50ms delay)
 ./server -delay=50 -log-interval=200
@@ -94,9 +92,7 @@ This will show a side-by-side comparison with summary stats.
 ./client -total-mb=1000
 ```
 
-Expect to see massive heap growth (potentially 5-10GB).
-
-### Fixed with Static Windows
+### Extreme Buffering Test (Static Windows)
 ```bash
 # Terminal 1: Same slow server, but with static windows
 ./server -delay=50 -static-window=true -window-size=65536 -log-interval=200
@@ -104,41 +100,6 @@ Expect to see massive heap growth (potentially 5-10GB).
 # Terminal 2: Send same 1GB
 ./client -total-mb=1000
 ```
-
-Heap should stay under 50MB.
-
-### Verify Solution in Real App
-
-Once you've seen the problem and solution here, apply to your app:
-
-1. Update go.mod to use gRPC v1.74.0+:
-   ```go
-   require google.golang.org/grpc v1.74.2
-   ```
-
-2. Add server options:
-   ```go
-   grpc.StaticStreamWindowSize(64*1024),
-   grpc.StaticConnWindowSize(64*1024),
-   ```
-
-3. Test with real workload and monitor heap usage
-
-## Troubleshooting
-
-**Build fails with "StaticStreamWindowSize not found"**
-- Make sure go.mod has gRPC v1.74.0 or later
-- Run `go mod tidy` to update dependencies
-
-**Memory doesn't grow (can't reproduce problem)**
-- Increase server delay: `-delay=50` or higher
-- Increase data size: `-total-mb=1000` or more
-- Reduce log interval to see it happening: `-log-interval=100`
-
-**Client hangs/is very slow with static windows**
-- This is expected! Static windows provide backpressure
-- Client's Send() blocks when server can't keep up
-- This is the solution - memory stays bounded, throughput matches processing speed
 
 ## Understanding the Logs
 
@@ -153,4 +114,4 @@ Chunks: 1000 | Bytes: 64.00 MB | HeapAlloc: 512.50 MB | HeapInuse: 513.00 MB | R
 - **HeapInuse**: Current heap in use (includes freed but not returned memory)
 - **Rate**: Throughput in MB/s
 
-**Key metric**: Compare HeapInuse to Bytes. Ratio should be ~1-3x. If it's 5x or higher, unbounded buffering is occurring.
+**Key metric**: Compare HeapInuse to Bytes. Ratio should be ~1-3x. If it's 5x or higher, there could be a problem.

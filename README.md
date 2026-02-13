@@ -1,6 +1,6 @@
 # gRPC Flow Control Test
 
-This project demonstrates the unbounded buffer issue in gRPC-Go and tests solutions.
+This project demonstrates tests unbounded buffer and flow control behavior in gRPC.
 
 ## Problem
 
@@ -23,9 +23,7 @@ go build -o client client.go
 
 ## Test Scenarios
 
-### Test 1: Demonstrate Unbounded Buffer (BDP Enabled)
-
-This shows the problem - memory grows unbounded as gRPC buffers data.
+### Test 1: Test Dynamic Bandwidth Delay Product (BDP) / Flow control
 
 **Server (BDP enabled, slow receiver):**
 ```bash
@@ -37,15 +35,7 @@ This shows the problem - memory grows unbounded as gRPC buffers data.
 ./client -total-mb=500 -chunk-size=65536
 ```
 
-**Expected Result:**
-- Client sends ~500MB total
-- Server processes slowly (20ms per chunk = ~3.2 MB/s max throughput)
-- Server heap grows to hundreds of MB or even GBs
-- Memory multiplier >> 10x (e.g., 100MB received → 1GB heap)
-
 ### Test 2: Static Windows (BDP Disabled)
-
-This shows the solution - bounded memory with static flow control windows.
 
 **Server (static windows, slow receiver):**
 ```bash
@@ -56,13 +46,6 @@ This shows the solution - bounded memory with static flow control windows.
 ```bash
 ./client -total-mb=500 -chunk-size=65536
 ```
-
-**Expected Result:**
-- Client sends ~500MB total
-- Server processes slowly (20ms per chunk)
-- Server heap stays low (~few MB)
-- Memory multiplier ~2-3x (bounded by window size)
-- Client's Send() calls block when server's receive buffer fills up
 
 ### Test 3: No Delay (Control)
 
@@ -82,20 +65,6 @@ Verify that without processing delay, there's no memory accumulation.
 - Fast throughput
 - Low memory usage
 - No buffering issues
-
-## Key Observations
-
-### Without Static Windows (BDP Enabled)
-- Initial window: 64KB
-- BDP estimation grows window to 16MB per stream
-- With slow receiver, data accumulates in unbounded recvBuffer
-- Memory can grow to 100x+ the amount actually processed
-
-### With Static Windows (BDP Disabled)
-- Window stays at configured size (e.g., 64KB)
-- Client's Send() blocks when server can't keep up
-- Memory usage stays bounded
-- Natural backpressure is applied
 
 ## Server Options
 
@@ -126,7 +95,7 @@ The server logs memory stats:
 - **HeapInuse**: Current heap in use
 - **Rate**: Receive throughput in MB/s
 
-Watch for the ratio between bytes received and heap size. A healthy ratio is 1-3x. A ratio of 10x+ indicates unbounded buffering.
+Watch for the ratio between bytes received and heap size. A healthy ratio is 1-3x. A ratio of 10x+ indicates flow control issues.
 
 ## Testing with pprof
 
